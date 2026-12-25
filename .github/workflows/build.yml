@@ -1,0 +1,39 @@
+# Windows (Intel/AMD and ARM) and Linux builds of the plugins on the site.
+# Not running anywhere yet: it needs a private GitHub repository holding the three source folders.
+name: build
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  plugins:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Windows_x64,   os: windows-2022,     config: '-A x64' }
+          - { system: Windows_ARM64, os: windows-11-arm,   config: '-A ARM64' }
+          - { system: Linux_x64,     os: ubuntu-22.04,     config: '-DCMAKE_BUILD_TYPE=Release' }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: JUCE, same version as on the Mac
+        run: git clone --quiet --depth 1 --branch 8.0.15 https://github.com/juce-framework/JUCE.git DelayLama_Port/third_party/JUCE
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+      - name: Build
+        run: |
+          set -euo pipefail
+          for pair in "Que_Series:QueMorph QueCepstral QueFractal FractalGrain" "Mycelia_Drums:MyceliaDrums" "PDC_Sync_FX:PDCSyncFX"; do
+            src="${pair%%:*}"; names="${pair#*:}"; targets=()
+            for t in $names; do targets+=("${t}_VST3"); if [ "$RUNNER_OS" = macOS ]; then targets+=("${t}_AU"); fi; done
+            cmake -S "$src" -B "work/$src" ${{ matrix.config }}
+            cmake --build "work/$src" --config Release --parallel 4 --target "${targets[@]}"
+            mkdir -p "out/${{ matrix.system }}"
+            find "work/$src" -path "*_artefacts*" -type d \( -name "*.vst3" -o -name "*.component" \) -prune -exec cp -R {} "out/${{ matrix.system }}/" \;
+          done
+          test "$(find "out/${{ matrix.system }}" -maxdepth 1 -name '*.vst3' | wc -l | tr -d ' ')" = 6
+          tar -czf "${{ matrix.system }}.tar.gz" -C out "${{ matrix.system }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.system }}", path: "${{ matrix.system }}.tar.gz", if-no-files-found: error }
