@@ -162,7 +162,7 @@ public:
         std::unique_ptr<AudioFormatReader> r (formats.createReaderFor (file));
         if (r == nullptr || r->lengthInSamples < 16) return false;
         auto d = std::make_shared<SampleData>();
-        const int len = (int) jmin<int64> (r->lengthInSamples, (int64) (r->sampleRate * 600));
+        const int len = (int) std::min<int64> (r->lengthInSamples, (int64) (r->sampleRate * 600));
         d->audio.setSize (2, len);
         r->read (&d->audio, 0, len, 0, true, true);
         if (r->numChannels == 1) d->audio.copyFrom (1, 0, d->audio, 0, 0, len);

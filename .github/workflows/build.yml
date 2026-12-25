@@ -1,7 +1,15 @@
 # Windows (Intel/AMD and ARM) and Linux builds of the plugins on the site.
-# Not running anywhere yet: it needs a private GitHub repository holding the three source folders.
+# Start it by hand from the Actions tab. To build one system only, leave just its entry in the list.
 name: build
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: Which systems to build
+        default: >-
+          [{"system":"Windows_x64","os":"windows-2022","config":"-A x64"},
+          {"system":"Windows_ARM64","os":"windows-11-arm","config":"-A ARM64"},
+          {"system":"Linux_x64","os":"ubuntu-22.04","config":"-DCMAKE_BUILD_TYPE=Release"}]
 permissions:
   contents: read
 jobs:
@@ -9,10 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { system: Windows_x64,   os: windows-2022,     config: '-A x64' }
-          - { system: Windows_ARM64, os: windows-11-arm,   config: '-A ARM64' }
-          - { system: Linux_x64,     os: ubuntu-22.04,     config: '-DCMAKE_BUILD_TYPE=Release' }
+        include: ${{ fromJSON(inputs.systems) }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
     steps:
