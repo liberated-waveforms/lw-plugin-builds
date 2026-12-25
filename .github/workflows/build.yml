@@ -36,8 +36,10 @@ jobs:
             cmake -S "$src" -B "work/$src" ${{ matrix.config }}
             cmake --build "work/$src" --config Release --parallel 4 --target "${targets[@]}"
             mkdir -p "out/${{ matrix.system }}"
-            find "work/$src" -path "*_artefacts*" -type d \( -name "*.vst3" -o -name "*.component" \) -prune -exec cp -R {} "out/${{ matrix.system }}/" \;
+            # Per target: on Linux CMake also makes empty folders for plugins it was not asked to build.
+            for t in $names; do find "work/$src" -path "*/${t}_artefacts/*" -type d \( -name "*.vst3" -o -name "*.component" \) -prune -exec cp -R {} "out/${{ matrix.system }}/" \; ; done
           done
+          ls "out/${{ matrix.system }}"
           test "$(find "out/${{ matrix.system }}" -maxdepth 1 -name '*.vst3' | wc -l | tr -d ' ')" = 6
           tar -czf "${{ matrix.system }}.tar.gz" -C out "${{ matrix.system }}"
       - uses: actions/upload-artifact@v4
